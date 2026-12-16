@@ -4,7 +4,7 @@
 
 ### Added
 
-- After a firmware upgrade removes `socat`, `ais-reporter.sh` reinstalls it with `opkg` on its next run, trying at most every 2 hours. Set `SOCAT_AUTO_INSTALL=0` to turn this off.
+- After a firmware upgrade removes `socat`, `ais-reporter.sh` reinstalls it with `opkg` on its next run. After a failed attempt it waits 2 hours before trying again. Set `SOCAT_AUTO_INSTALL=0` to turn this off.
 - Optional alerting. `HEALTHCHECK_URL` gets a POST after every run that worked, and a failure URL (`HEALTHCHECK_URL/fail` by default, or `HEALTHCHECK_FAIL_URL`) after every failed one, for a healthchecks.io, Uptime Kuma or Home Assistant monitor. On a Teltonika router, `ALERT_SMS` texts failures and recoveries through `gsmctl`, once per fault.
 - A GPS fix missing for `NO_FIX_ALERT_MIN` minutes (default 60) counts as a failure.
 - A fix whose GPS time (`gpsctl -e`) hasn't moved for a minute or more of system time is treated as stale: the run is skipped and counts as no fix. Only differences in the system clock are used, so it needn't be set.
