@@ -43,7 +43,7 @@ ALERT_SMS=
 NO_FIX_ALERT_MIN=60
 
 # Reinstall socat with opkg when it is missing, as after a firmware upgrade
-# (1 = yes, 0 = no). Tried at most every 2 hours.
+# (1 = yes, 0 = no). After a failed attempt, waits 2 hours before the next.
 SOCAT_AUTO_INSTALL=1
 
 # Syslog priority for routine lines; failures always use user.err. RutOS

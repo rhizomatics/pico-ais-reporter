@@ -37,7 +37,7 @@ There may be no space on the router to install Python, so this is plain POSIX `a
    The on-device BusyBox `nc` (`nc [IPADDR PORT]`) is TCP-only on tested firmware
    build - no `-u`/`-l`/`-w`/`-z` - so `socat` (opkg, ~71KB) is used instead. If
    `socat` has gone, as after a firmware upgrade, the script reinstalls it with
-   `opkg`, trying at most every 2 hours.
+   `opkg`, waiting 2 hours after a failed attempt before trying again.
 4. **Suppression**: before doing anything, optionally checks whether another
    host (e.g. a SignalK server or NMEA-Ethernet bridge) is reachable. If
    so, it's assumed that device is already the vessel's live AIS source, and
