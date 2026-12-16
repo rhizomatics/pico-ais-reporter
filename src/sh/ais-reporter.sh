@@ -211,25 +211,30 @@ validate_config || finish config "$CONFIG is not valid, run ais-reporter.sh chec
 
 # --- socat --------------------------------------------------------------
 # A firmware upgrade can remove socat while keeping this script, its config and
-# its cron job. Reinstall it, trying at most every 2 hours so a failing opkg
-# doesn't download package lists over cellular every run.
+# its cron job. Reinstall it. After a failed attempt, wait 2 hours before the
+# next, so a failing opkg doesn't download package lists over cellular every run.
 ensure_socat() {
     command -v socat >/dev/null && return 0
-    [ "$SOCAT_AUTO_INSTALL" = 1 ] || return 1
-    command -v opkg >/dev/null || return 1
-    mkdir -p "$STATE_DIR"
-    tried=$STATE_DIR/opkg-tried
-    last=$(cat "$tried" 2>/dev/null || echo 0)
+    [ "$SOCAT_AUTO_INSTALL" = 1 ] || { log "socat is missing, and SOCAT_AUTO_INSTALL is off"; return 1; }
+    command -v opkg >/dev/null || { log "socat is missing, and there is no opkg to install it"; return 1; }
+    failed=$STATE_DIR/opkg-failed
+    last=$(cat "$failed" 2>/dev/null || echo 0)
     case $last in '' | *[!0-9]*) last=0 ;; esac
-    [ $(($(now) - last)) -ge 7200 ] || return 1
-    now >"$tried"
-    log "socat is missing, installing it with opkg"
-    if out=$({ opkg update && opkg install socat; } 2>&1); then
-        log "installed socat"
-    else
-        log "opkg could not install socat: $(echo "$out" | tail -n 1)"
+    ago=$(($(now) - last))
+    if [ "$ago" -lt 7200 ]; then
+        log "socat is missing; opkg failed $((ago / 60)) minutes ago, so not trying again until 2 hours have passed"
+        return 1
     fi
-    command -v socat >/dev/null
+    log "socat is missing, installing it with opkg"
+    if out=$({ opkg update && opkg install socat; } 2>&1) && command -v socat >/dev/null; then
+        rm -f "$failed"
+        log "installed socat"
+        return 0
+    fi
+    log "opkg could not install socat: $(echo "$out" | tail -n 1)"
+    mkdir -p "$STATE_DIR"
+    now >"$failed"
+    return 1
 }
 
 ensure_socat || finish socat "socat is not installed and could not be reinstalled; run tools/install-remote.sh"
