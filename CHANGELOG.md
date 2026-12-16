@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.2.0 - 2026-12-16
+
+### Added
+
+- After a firmware upgrade removes `socat`, `ais-reporter.sh` reinstalls it with `opkg` on its next run, trying at most every 2 hours. Set `SOCAT_AUTO_INSTALL=0` to turn this off.
+- Optional alerting. `HEALTHCHECK_URL` gets a POST after every run that worked, and a failure URL (`HEALTHCHECK_URL/fail` by default, or `HEALTHCHECK_FAIL_URL`) after every failed one, for a healthchecks.io, Uptime Kuma or Home Assistant monitor. On a Teltonika router, `ALERT_SMS` texts failures and recoveries through `gsmctl`, once per fault.
+- A GPS fix missing for `NO_FIX_ALERT_MIN` minutes (default 60) counts as a failure.
+- A fix whose GPS time (`gpsctl -e`) hasn't moved for a minute or more of system time is treated as stale: the run is skipped and counts as no fix. Only differences in the system clock are used, so it needn't be set.
+- `tools/install-remote.sh` says when `REMOTE` isn't set and the default `root@192.168.1.1` is used, and how to set it, including in a git-ignored `mise.local.toml`.
+
+### Changed
+
+- Reports are now AIS Type 18 (Class B position report), not Type 1 (Class A), matching the boat's Class B transponder and the Signal K aisreporter plugin. `NAV_STATUS` is no longer used, as Type 18 has no navigational status. `check-config` points this out when it's set.
+- Logs go to syslog (`logread -e ais-reporter`) as well as stderr: routine lines at `user.warn`, since RutOS drops anything less severe (`LOG_PRIORITY` changes this), and failures at `user.err`. `tools/install-remote.sh` changes an existing cron line from `>> /var/log/ais-reporter.log` to `>/dev/null`, keeping its schedule, and removes the old log, which grew in RAM until a reboot.
+- The config is validated on every run, not only by `check-config`, including `SUPPRESS_CHECK_HOST`/`SUPPRESS_CHECK_PORT`. Target hosts may only contain letters, digits, `.` and `-`, so nothing in the config can be read as a `socat` option.
+- `tools/install-remote.sh` keeps its SSH control socket in a private temporary directory, and doesn't reconnect, and so ask for a password, to clean up after a dropped connection.
+
+### Fixed
+
+- A GPS position that was empty, not a number, out of range or 0,0 was sent, so a fix lost between `gpsctl` reads could report the boat at 0,0. Such a run is now skipped, and counts as no fix.
+- Sentences are now sent with a `\r\n` line ending. Previously the `\n` was lost and each datagram ended in a bare `\r`.
+- The suppression port check now times out connecting after 2 seconds. Previously, with the suppression host's packets dropped, it could wait for the kernel's TCP timeout of around 2 minutes.
+- A negative course was encoded as an invalid value over 360°, and a missing one as 0°. A missing speed is now sent as "not available", not 0 knots, and a timestamp outside 0-59 seconds as "not available".
+
 ## 0.1.0 - 2026-10-30
 
 First versioned release.

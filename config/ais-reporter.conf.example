@@ -5,11 +5,6 @@
 # nothing is sent until this is set.
 MMSI=
 
-# Navigational status to report: 15 = not defined (default, safest when
-# unattended), 8 = under way sailing, 0 = under way using engine, 1 = at
-# anchor, 5 = moored.
-NAV_STATUS=15
-
 # Space-separated list of "host:port" UDP targets, one per aggregator.
 # Get these from each service's station/feeder dashboard:
 #   MarineTraffic: https://www.marinetraffic.com/en/ais-fleets/add_ais_stream
@@ -26,3 +21,31 @@ SUPPRESS_CHECK_HOST=
 # Optional: check a specific TCP port instead of ICMP ping (some routers/
 # firewalls drop ping but will still answer on a known service port).
 SUPPRESS_CHECK_PORT=
+
+# --- Alerting (optional) ---
+# Heartbeat URL, pinged (HTTP POST, with the run's log line as the body) after
+# every run that worked, including runs that stayed silent. Use a monitor that
+# alerts when the pings stop, such as healthchecks.io, an Uptime Kuma push
+# monitor or a Home Assistant webhook: that also catches a router that is off,
+# offline or no longer running the cron job.
+HEALTHCHECK_URL=
+# Pinged instead when a run fails. Defaults to HEALTHCHECK_URL with /fail on
+# the end (the healthchecks.io convention). Set it empty, by uncommenting the
+# line below, for a service without a failure URL.
+#HEALTHCHECK_FAIL_URL=
+
+# Space-separated phone numbers to text when a run fails, and again when it
+# recovers. Needs a Teltonika router's gsmctl and a SIM that can send SMS.
+ALERT_SMS=
+
+# A missing GPS fix is a failure once it has lasted this many minutes
+# (0 = never).
+NO_FIX_ALERT_MIN=60
+
+# Reinstall socat with opkg when it is missing, as after a firmware upgrade
+# (1 = yes, 0 = no). Tried at most every 2 hours.
+SOCAT_AUTO_INSTALL=1
+
+# Syslog priority for routine lines; failures always use user.err. RutOS
+# drops messages below warning, which is why the default is user.warn.
+LOG_PRIORITY=user.warn

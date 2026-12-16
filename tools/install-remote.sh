@@ -4,40 +4,57 @@
 #   tools/install-remote.sh
 #   REMOTE=root@192.168.1.1 tools/install-remote.sh
 #
+# Set REMOTE once per checkout in an untracked mise.local.toml:
+#   [env]
+#   REMOTE = "root@<router-address>"
+#
 # Uploads alongside the live files and checks the new scripts against the host's
 # config before swapping them in, so a bad upload or config leaves the old install
 # running. An existing /etc/ais-reporter.conf is kept; the example is only copied
 # when there is none, and the cron job isn't added until that copy has been edited.
 # An existing cron job keeps its schedule, and is repointed from wherever the
-# scripts used to live, whose old copies are removed. Installs socat if it's missing,
-# as firmware upgrades can remove it. The installed files are listed in
-# /etc/sysupgrade.conf so a firmware upgrade with "keep settings" preserves them.
+# scripts used to live, whose old copies are removed, and logs to syslog rather than
+# the old /var/log/ais-reporter.log. Installs socat if it's missing, as firmware
+# upgrades can remove it (the script also reinstalls it itself). The installed files
+# are listed in /etc/sysupgrade.conf so a firmware upgrade with "keep settings" preserves them.
 #
 # Uses one multiplexed SSH connection: The host OS may block clients that open several
 # SSH connections in quick succession.
 set -eu
 
-REMOTE=${REMOTE:-root@192.168.1.1}
+DEFAULT_REMOTE=root@192.168.1.1
+if [ -z "${REMOTE:-}" ]; then
+	echo "REMOTE is not set, so using the RutOS default $DEFAULT_REMOTE."
+	echo "  For another router: REMOTE=root@<router-address> $0"
+	echo "  To keep it for this checkout, put it in an untracked mise.local.toml:"
+	echo "    [env]"
+	echo "    REMOTE = \"root@<router-address>\""
+fi
+REMOTE=${REMOTE:-$DEFAULT_REMOTE}
 ROOT=$(dirname "$0")/..
 VERSION=$(git -C "$ROOT" describe --tags --always --dirty 2>/dev/null || echo dev)
-CP=${TMPDIR:-/tmp}/install-remote-$$.sock
 
 for f in src/sh/ais-reporter.sh src/awk/ais-reporter.awk config/ais-reporter.conf.example; do
 	[ -s "$ROOT/$f" ] || { echo "missing or empty $ROOT/$f" >&2; exit 1; }
 done
 
-echo "connecting to $REMOTE; ssh may ask for its password once, and the connection is reused after that"
-ssh -fN -M -S "$CP" -o ControlPersist=10m "$REMOTE"
+WORK=$(mktemp -d)
+CP=$WORK/ssh.sock
+STAMPED=$WORK/ais-reporter.sh
 remote() { ssh -S "$CP" "$REMOTE" "$@" </dev/null; }
 put() { scp -O -q -o "ControlPath=$CP" "$1" "$REMOTE:$2"; }
-
-STAMPED=$(mktemp)
 cleanup() {
-	rm -f "$STAMPED"
-	remote 'rm -rf /usr/local/bin/ais-reporter.new' || true
-	ssh -S "$CP" -O exit "$REMOTE" 2>/dev/null || true
+	# Only over the shared connection: if it has gone, a new one would ask for the password again.
+	if ssh -S "$CP" -O check "$REMOTE" 2>/dev/null; then
+		remote 'rm -rf /usr/local/bin/ais-reporter.new' || true
+		ssh -S "$CP" -O exit "$REMOTE" 2>/dev/null || true
+	fi
+	rm -rf "$WORK"
 }
 trap cleanup EXIT
+
+echo "connecting to $REMOTE; ssh may ask for its password once, and the connection is reused after that"
+ssh -fN -M -S "$CP" -o ControlPersist=10m "$REMOTE"
 
 echo "making sure socat is installed"
 remote 'command -v socat >/dev/null || { opkg update && opkg install socat; }'
@@ -101,10 +118,12 @@ remote 'mkdir -p /etc/crontabs && touch /etc/crontabs/root || exit 1
 	for old in $(grep -o "[^[:space:]]*/ais-reporter\.sh" /etc/crontabs/root); do
 		[ "$old" = /usr/local/bin/ais-reporter.sh ] || rm -f "$old" "${old%.sh}.awk"
 	done
-	sed -i "s#[^[:space:]]*/ais-reporter\.sh#/usr/local/bin/ais-reporter.sh#" /etc/crontabs/root
+	sed -i -e "s#[^[:space:]]*/ais-reporter\.sh#/usr/local/bin/ais-reporter.sh#" \
+		-e "/ais-reporter\.sh/s#>> */var/log/ais-reporter\.log 2>&1#>/dev/null 2>\&1#" /etc/crontabs/root
+	rm -f /var/log/ais-reporter.log
 	[ -z "$(tail -c1 /etc/crontabs/root)" ] || echo >>/etc/crontabs/root
 	grep -qF /usr/local/bin/ais-reporter.sh /etc/crontabs/root ||
-		echo "*/15 * * * * /usr/local/bin/ais-reporter.sh >> /var/log/ais-reporter.log 2>&1" >>/etc/crontabs/root
+		echo "*/15 * * * * /usr/local/bin/ais-reporter.sh >/dev/null 2>&1" >>/etc/crontabs/root
 	/etc/init.d/cron enable; /etc/init.d/cron restart ||
 		echo "WARNING: could not restart cron; the job may not run until a reboot" >&2
 	grep -F /usr/local/bin/ais-reporter.sh /etc/crontabs/root

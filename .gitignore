@@ -1,2 +1,5 @@
 # Claude Code: personal permissions stay local; share only deliberate project settings in settings.json
 .claude/settings.local.json
+.vscode/settings.json
+# Per-checkout settings, such as the router address in REMOTE
+mise.local.toml
