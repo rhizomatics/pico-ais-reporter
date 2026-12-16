@@ -45,3 +45,7 @@ NO_FIX_ALERT_MIN=60
 # Reinstall socat with opkg when it is missing, as after a firmware upgrade
 # (1 = yes, 0 = no). Tried at most every 2 hours.
 SOCAT_AUTO_INSTALL=1
+
+# Syslog priority for routine lines; failures always use user.err. RutOS
+# drops messages below warning, which is why the default is user.warn.
+LOG_PRIORITY=user.warn

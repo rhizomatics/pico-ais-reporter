@@ -82,6 +82,7 @@ Fill in these settings in `/etc/ais-reporter.conf`:
   - Port number can be any port on the server that will be up when its actively sending AIS - this could be SignalK web app port, NMEA0183 on 10110 etc.
 - `HEALTHCHECK_URL`, `HEALTHCHECK_FAIL_URL`, `ALERT_SMS`, `NO_FIX_ALERT_MIN` - optional, see [Alerting](#alerting).
 - `SOCAT_AUTO_INSTALL` - set to `0` to stop the script reinstalling `socat` itself.
+- `LOG_PRIORITY` - syslog priority for routine lines, `user.warn` by default as RutOS drops anything less severe. Failures always log at `user.err`.
 
 `NAV_STATUS` is no longer used: Class B position reports have no navigational status.
 

@@ -52,10 +52,17 @@ CONFIG="${AIS_REPORTER_CONF:-/etc/ais-reporter.conf}"
 # Unset means "$HEALTHCHECK_URL/fail"; set but empty means failures aren't sent.
 HEALTHCHECK_FAIL_URL=${HEALTHCHECK_FAIL_URL-${HEALTHCHECK_URL:+${HEALTHCHECK_URL%/}/fail}}
 : "${ALERT_SMS:=}"
+# RutOS drops syslog messages below warning, so routine lines go out as warnings.
+: "${LOG_PRIORITY:=user.warn}"
 
 log() {
     echo "ais-reporter: $*" >&2
-    logger -t ais-reporter -- "$*" 2>/dev/null || true
+    logger -p "$LOG_PRIORITY" -t ais-reporter -- "$*" 2>/dev/null || true
+}
+
+log_err() {
+    echo "ais-reporter: $*" >&2
+    logger -p user.err -t ais-reporter -- "$*" 2>/dev/null || true
 }
 
 now() { date +%s; }
@@ -92,7 +99,7 @@ finish() {
     REPORTED=1
     status=$1
     shift
-    log "$*"
+    if [ "$status" = ok ]; then log "$*"; else log_err "$*"; fi
     url=$HEALTHCHECK_URL
     [ "$status" = ok ] || url=$HEALTHCHECK_FAIL_URL
     # The URL is a secret, so it isn't logged.

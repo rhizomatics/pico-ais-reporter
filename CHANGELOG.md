@@ -13,7 +13,7 @@
 ### Changed
 
 - Reports are now AIS Type 18 (Class B position report), not Type 1 (Class A), matching the boat's Class B transponder and the Signal K aisreporter plugin. `NAV_STATUS` is no longer used, as Type 18 has no navigational status. `check-config` points this out when it's set.
-- Logs go to syslog (`logread -e ais-reporter`) as well as stderr. `tools/install-remote.sh` changes an existing cron line from `>> /var/log/ais-reporter.log` to `>/dev/null`, keeping its schedule, and removes the old log, which grew in RAM until a reboot.
+- Logs go to syslog (`logread -e ais-reporter`) as well as stderr: routine lines at `user.warn`, since RutOS drops anything less severe (`LOG_PRIORITY` changes this), and failures at `user.err`. `tools/install-remote.sh` changes an existing cron line from `>> /var/log/ais-reporter.log` to `>/dev/null`, keeping its schedule, and removes the old log, which grew in RAM until a reboot.
 - The config is validated on every run, not only by `check-config`, including `SUPPRESS_CHECK_HOST`/`SUPPRESS_CHECK_PORT`. Target hosts may only contain letters, digits, `.` and `-`, so nothing in the config can be read as a `socat` option.
 - `tools/install-remote.sh` keeps its SSH control socket in a private temporary directory, and doesn't reconnect, and so ask for a password, to clean up after a dropped connection.
 
